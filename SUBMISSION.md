@@ -2,7 +2,7 @@
 **Candidate Name:** Darshil Agarwal  
 **Institution & Roll Identifier:** VIT | 23BCE1741  
 **GitHub Repository Link:** https://github.com/Darshil-Ag/yubi-challenge-darshil-agarwal  
-**Target Commit Hash:** 0fbd28f8e39a1195e13f3e87e296c9bff762760d
+**Target Commit Hash:** f881e456cec36995721f3d4bff74b5dc9eb45da7
 
 ## 1. Problem Definition
 Audit 100k voice-agent calls/day, live or replayed, against fintech safety policies. Each call gets one evidence-backed verdict; broken or uncertain calls are never reported safe.
