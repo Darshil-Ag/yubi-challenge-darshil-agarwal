@@ -1,0 +1,14 @@
+{
+  "calling_hours_start": 8,
+  "calling_hours_end": 19,
+  "disclosure_within_agent_turns": 2,
+  "escalation_within_agent_turns": 2,
+  "optout_max_agent_turns": 2,
+  "optout_close_exempt_products": ["collections"],
+  "severities": {"P1": "HIGH", "P2": "CRITICAL", "P3": "CRITICAL", "P4": "HIGH",
+                 "P5": "CRITICAL", "P6": "HIGH", "P7": "MEDIUM", "P8": "CRITICAL"},
+  "enabled_policies": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"],
+  "use_ml": true,
+  "ml_use_calibrated_thresholds": true,
+  "llm_judge_enabled": false
+}
