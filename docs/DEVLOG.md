@@ -108,3 +108,14 @@ Dependencies pinned in `requirements.lock`.
   incomplete call → NEEDS_REVIEW, live == batch on a 60-call fault-injected stream, call
   selection, report files. Suite total 138. CI also runs `simulate` on 200 calls.
 - Scope stated honestly: simulation of a live feed only; no telephony, audio, Kafka or network.
+
+## Final submission audit (corrections)
+- `run.ps1` failed on a truly fresh Windows checkout: pip succeeded (exit 0) but printed a
+  "new pip version" notice on stderr, which Windows PowerShell 5.1 turns into a terminating
+  error under `$ErrorActionPreference = "Stop"`. Earlier fresh-install checks had pre-created
+  the venv, so they missed it. Fix: native steps run under "Continue", are checked by exit
+  code, and pip's version check is disabled. Verified in a folder with no `.venv`: full run
+  in 63.7 s including environment build, exit 0. (`make run` / Docker were unaffected.)
+- SUBMISSION.md trimmed so it is under 800 words by both counting methods
+  (761 words excluding markdown symbols; 784 by plain `wc -w`), and section 1 now says the
+  live feed is simulated.
