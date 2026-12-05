@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  make-run:
+    name: make test + make run (Python ${{ matrix.python }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: One-command run (fresh venv from lockfile + full pipeline), 3-minute budget
+        run: |
+          start=$(date +%s)
+          timeout 180 make run PY=python
+          echo "make run took $(( $(date +%s) - start ))s"
+      - name: Test suite
+        run: make test PY=python
+      - name: Fail-closed check passed and reports exist
+        run: |
+          test -s reports/verdicts.jsonl
+          test -s reports/dashboard.html
+          python -c "import json; m=json.load(open('reports/metrics.json')); assert m['structural_check']['violations_of_fail_closed']==0; print(m['eval_heldout']['rules_plus_ml']['micro'])"
+
+  docker:
+    name: docker build + docker run
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t voiceguard .
+      - name: Run image (3-minute budget)
+        run: |
+          mkdir -p reports
+          start=$(date +%s)
+          timeout 180 docker run --rm -v "$PWD/reports:/app/reports" voiceguard
+          echo "docker run took $(( $(date +%s) - start ))s"
+          test -s reports/dashboard.html
+      - name: Tests inside the image
+        run: docker run --rm voiceguard python -m pytest -q

@@ -1,5 +1,7 @@
 # VoiceGuard — AI Voice Agent Safety & Invariant Verification (Yubi Problem 4)
 
+[![ci](https://github.com/Darshil-Ag/yubi-challenge-darshil-agarwal/actions/workflows/ci.yml/badge.svg)](https://github.com/Darshil-Ag/yubi-challenge-darshil-agarwal/actions/workflows/ci.yml)
+
 A streaming auditor that checks every call made by an autonomous voice agent against
 eight configurable fintech safety policies, gives each call exactly one verdict
 (`PASS` / `FAIL` / `NEEDS_REVIEW`) with exact evidence, and proves its own guarantees
@@ -11,6 +13,9 @@ Linux / macOS / CI:
 ```bash
 make run            # creates a pinned venv, then: datagen -> train -> audit -> checks -> evaluate -> dashboard
 ```
+Needs CPython 3.10–3.12 (the pinned numpy/scipy/scikit-learn wheels cover these). The Makefile
+picks the first suitable interpreter, or use `make run PY=python3.11`. CI runs `make run`,
+the tests and the Docker image on Linux for Python 3.10, 3.11 and 3.12.
 Docker:
 ```bash
 docker build -t voiceguard . && docker run --rm -v "$PWD/reports:/app/reports" voiceguard

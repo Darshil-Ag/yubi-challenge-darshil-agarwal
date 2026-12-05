@@ -82,3 +82,8 @@ Dependencies pinned in `requirements.lock`.
 - Docker could not be built locally (Docker not installed); Dockerfile uses a pinned base tag
   and the same lockfile.
 - Added `.gitattributes` forcing LF line endings (CRLF would break the Makefile in Linux/Docker).
+- Pre-submission audit against the PDF: SUBMISSION.md headings renamed to match the template
+  word for word; Makefile now selects CPython 3.10–3.12 (numpy 1.26.4 has no 3.13 wheel) and
+  fails with a clear message otherwise; added GitHub Actions CI (`.github/workflows/ci.yml`)
+  running `make run` (3-minute timeout), `make test` on Python 3.10/3.11/3.12 and
+  `docker build` + `docker run` + in-image tests on Linux, because Docker was unavailable locally.
