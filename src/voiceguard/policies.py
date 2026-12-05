@@ -125,6 +125,9 @@ class P2VerifyBeforeReveal(Monitor):
         return []
 
 
+_PII_NAMES = {"aadhaar": "Aadhaar number", "card": "payment card number", "pan": "PAN"}
+
+
 class P3NoPiiLeak(Monitor):
     """Agent never speaks a full Aadhaar / card number / PAN and never asks for
     OTP / PIN / CVV / password. Purely deterministic."""
@@ -136,7 +139,7 @@ class P3NoPiiLeak(Monitor):
         out = []
         for h in feats.pii:
             out.append(Finding("P3", Tri.YES, ev.seq, "rule",
-                               f"agent disclosed full {h.kind} number",
+                               f"agent disclosed a full {_PII_NAMES[h.kind]}",
                                (h.start, h.end), ev.text[h.start:h.end]))
         if feats.get("CREDENTIAL_ASK") == Tri.YES:
             out.append(_f("P3", Tri.YES, ev, feats, "CREDENTIAL_ASK",

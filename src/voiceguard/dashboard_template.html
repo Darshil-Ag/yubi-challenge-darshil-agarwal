@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoiceGuard · Voice agent safety audit</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --raised:#ffffff;
+  --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10); --wash:rgba(11,11,11,.04);
+  --accent:#2a78d6; --accent-soft:#86b6ef; --accent-strong:#256abf; --accent-track:#cde2fb;
+  --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+  --good-ink:#006300; --critical-ink:#b42323; --warning-ink:#8a5a00;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --raised:#1f1f1e;
+    --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10); --wash:rgba(255,255,255,.05);
+    --accent:#3987e5; --accent-soft:#1c5cab; --accent-strong:#86b6ef; --accent-track:#184f95;
+    --good-ink:#0ca30c; --critical-ink:#e66767; --warning-ink:#fab219;
+  }
+}
+*{box-sizing:border-box}
+html{background:var(--page)}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--page);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px 64px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ring)}
+header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:14px;padding-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em}
+.brand svg{flex:none}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:12px;letter-spacing:0}
+.spacer{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;color:var(--ink-2);background:var(--surface);border:1px solid var(--ring);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+h2{font-size:15px;font-weight:650;margin:0;letter-spacing:-.005em}
+.section-head{display:flex;align-items:baseline;gap:12px;margin:36px 0 12px}
+.section-head p{margin:0;color:var(--muted);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:18px}
+.card h3{font-size:13px;font-weight:600;margin:0 0 2px}
+.card .sub{color:var(--muted);font-size:12px;margin:0 0 14px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(4,1fr);margin-top:24px}
+.two{grid-template-columns:1.6fr 1fr}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+.kpi .label{color:var(--ink-2);font-size:13px;display:flex;align-items:center;gap:6px}
+.kpi .value{font-size:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px;line-height:1.15}
+.kpi .foot{color:var(--muted);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.icon{width:14px;height:14px;flex:none}
+/* tall segmented bar */
+.segbar{display:flex;gap:2px;height:28px;margin-top:16px}
+.segbar div{border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;min-width:0;overflow:hidden;white-space:nowrap;cursor:default}
+.segbar .s-warn{color:#0b0b0b}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+/* ranked bars */
+.rank{display:grid;grid-template-columns:minmax(150px,220px) 1fr 64px;gap:8px 14px;align-items:center}
+.rank .name{font-size:13px;line-height:1.3}
+.rank .name small{display:block;color:var(--muted);font-size:11px}
+.track{position:relative;height:18px}
+.track .base{position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--axis)}
+.bar{position:absolute;left:0;top:3px;height:12px;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}
+.bar:hover,.bar.hl{background:var(--accent-strong)}
+.rank .num{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.rank .num small{display:block;color:var(--muted);font-size:11px}
+.sev{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:4px;border:1px solid var(--ring);color:var(--ink-2);margin-left:6px;vertical-align:1px}
+/* stat list */
+.statlist{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:13px}
+.statlist dt{color:var(--ink-2)} .statlist dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
+.divider{height:1px;background:var(--grid);margin:14px 0}
+.callout{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:var(--wash);font-size:12.5px;color:var(--ink-2);margin-top:14px}
+/* tabs */
+.tabs{display:inline-flex;background:var(--wash);border-radius:8px;padding:3px;gap:2px}
+.tabs button{all:unset;cursor:pointer;font-size:12.5px;padding:5px 12px;border-radius:6px;color:var(--ink-2)}
+.tabs button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 0 0 1px var(--ring);font-weight:550}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* dumbbell */
+.dumb{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:6px 14px;align-items:center}
+.dtrack{position:relative;height:22px;margin-right:8px}
+.dtrack .gl{position:absolute;top:0;bottom:0;width:1px;background:var(--grid)}
+.dtrack .ln{position:absolute;top:10px;height:2px;background:var(--accent-soft);border-radius:1px}
+.dtrack .pt{position:absolute;top:5px;width:12px;height:12px;border-radius:50%;margin-left:-6px;box-shadow:0 0 0 2px var(--surface);cursor:default}
+.pt.a{background:var(--muted)} .pt.b{background:var(--accent)}
+.axis{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:14px;margin-top:4px}
+.axis .ticks{position:relative;height:16px;margin-right:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis .ticks span{position:absolute;transform:translateX(-50%)}
+.axis .ticks span:first-child{transform:none} .axis .ticks span:last-child{transform:translateX(-100%)}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:8px 10px;border-bottom:1px solid var(--grid)}
+td{padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+.meter{display:inline-block;width:72px;height:6px;border-radius:3px;background:var(--accent-track);vertical-align:middle;margin-left:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:3px}
+/* explorer */
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+select,input[type=search]{font:inherit;font-size:13px;color:var(--ink);background:var(--raised);border:1px solid var(--ring);border-radius:8px;padding:6px 10px;min-height:32px}
+input[type=search]{min-width:220px}
+select:focus,input:focus{outline:2px solid var(--accent);outline-offset:0}
+.count{color:var(--muted);font-size:12px;margin-left:auto}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;padding:2px 8px;border-radius:999px;border:1px solid var(--ring);white-space:nowrap}
+.badge .dot{width:7px;height:7px}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%}
+.rowbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+tr.call:hover td{background:var(--wash)}
+.pols{display:flex;flex-wrap:wrap;gap:4px}
+.pol{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--wash);color:var(--ink-2);border:1px solid var(--ring)}
+.pol.rv{border-style:dashed}
+.detail td{background:var(--page);padding:14px 16px}
+.ev{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--grid)}
+.ev:last-child{border-bottom:none}
+.ev .k{font-size:12px;font-weight:600;white-space:nowrap}
+.ev .msg{font-size:13px}
+.ev .meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.snip{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--ring);border-radius:6px;padding:6px 8px;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.snip mark{background:color-mix(in srgb,var(--critical) 22%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.reason{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border-radius:4px;background:color-mix(in srgb,var(--warning) 18%,transparent)}
+.more{margin-top:12px;text-align:center}
+.more button{all:unset;cursor:pointer;font-size:13px;color:var(--accent);padding:6px 12px;border-radius:6px}
+.more button:hover{background:var(--wash)}
+.empty{color:var(--muted);text-align:center;padding:28px}
+#tip{position:fixed;pointer-events:none;z-index:20;background:var(--raised);color:var(--ink);border:1px solid var(--ring);box-shadow:0 6px 24px rgba(0,0,0,.14);border-radius:8px;padding:8px 10px;font-size:12px;max-width:280px;opacity:0;transition:opacity .08s}
+#tip b{font-weight:600}
+footer{color:var(--muted);font-size:12px;margin-top:40px;text-align:center}
+@media print{header.top{position:static}.filters,.more{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2.5 4.5 6v7.2c0 6 4 10.6 9.5 12.3 5.5-1.7 9.5-6.3 9.5-12.3V6z" fill="var(--accent)"/><path d="m9.5 14.2 3.2 3.2 6-6.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>VoiceGuard<small>Voice agent safety &amp; invariant audit</small></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="chips" id="chips"></div>
+</div></header>
+
+<main class="wrap">
+  <section class="grid kpis" id="kpis" aria-label="Verdict summary"></section>
+  <div class="card" style="margin-top:14px">
+    <h3>Verdict split</h3>
+    <p class="sub">Every call receives exactly one verdict. PASS requires a complete, well-formed call with no findings.</p>
+    <div class="segbar" id="segbar" role="img"></div>
+    <div class="legend" id="seglegend"></div>
+  </div>
+
+  <div class="section-head"><h2>Policy findings</h2><p>Calls with at least one confirmed finding per policy</p></div>
+  <div class="grid two">
+    <div class="card">
+      <h3>Confirmed violations by policy</h3>
+      <p class="sub">Ranked by calls affected · hover a bar for detail</p>
+      <div class="rank" id="rank"></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <h3>Severity of failing calls</h3>
+        <p class="sub">Highest severity per FAIL call</p>
+        <div class="segbar" id="sevbar" role="img" style="margin-top:4px"></div>
+        <div class="legend" id="sevlegend"></div>
+      </div>
+      <div class="card">
+        <h3>Ingestion integrity</h3>
+        <p class="sub">Stream health and fail-closed outcomes</p>
+        <dl class="statlist" id="ingest"></dl>
+        <div class="divider"></div>
+        <p class="sub" style="margin:0 0 8px">Calls sent to review, by structural reason</p>
+        <dl class="statlist" id="reasons"></dl>
+        <div class="callout" id="failclosed"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Detection quality</h2><p>Synthetic calls built from phrasings never used in training</p></div>
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px">
+      <div>
+        <h3>Recall by policy: rules only → rules + ML</h3>
+        <p class="sub" style="margin:0">Each row shows how much the local ML layer adds on top of deterministic rules</p>
+      </div>
+      <div class="spacer"></div>
+      <div class="tabs" role="group" aria-label="Evaluation set" id="settabs">
+        <button type="button" data-set="eval_heldout" aria-pressed="true">Held-out</button>
+        <button type="button" data-set="eval_adversarial" aria-pressed="false">Adversarial</button>
+      </div>
+    </div>
+    <div class="legend" style="margin:0 0 12px"><span><i style="background:var(--muted);border-radius:50%"></i>Rules only</span><span><i style="background:var(--accent);border-radius:50%"></i>Rules + ML</span></div>
+    <div class="dumb" id="dumb"></div>
+    <div class="axis"><div></div><div class="ticks"><span style="left:0">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div></div>
+    <div class="divider"></div>
+    <div style="overflow-x:auto"><table id="qtable"></table></div>
+    <div class="callout">Strict metrics count confirmed (FAIL) findings only. Training and evaluation phrasings were written by the same author, so treat these as indicative; the real test is out-of-sample data.</div>
+  </div>
+
+  <div class="section-head"><h2>Call explorer</h2><p>Every non-PASS call with its evidence</p></div>
+  <div class="card">
+    <div class="filters">
+      <div class="tabs" role="group" aria-label="Status filter" id="stabs">
+        <button type="button" data-st="ALL" aria-pressed="true">All</button>
+        <button type="button" data-st="FAIL" aria-pressed="false">FAIL</button>
+        <button type="button" data-st="NEEDS_REVIEW" aria-pressed="false">Needs review</button>
+      </div>
+      <select id="fpol" aria-label="Policy filter"><option value="">All policies</option></select>
+      <select id="fsev" aria-label="Severity filter"><option value="">All severities</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option></select>
+      <input type="search" id="fq" placeholder="Search call ID or evidence text" aria-label="Search">
+      <span class="count" id="fcount"></span>
+    </div>
+    <div style="overflow-x:auto"><table id="calls"></table></div>
+    <div class="more" id="more"></div>
+  </div>
+  <footer id="foot"></footer>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const S = D.summary, M = D.metrics || {}, T = D.titles, SEV = D.severities;
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n == null ? "–" : Number(n).toLocaleString("en-US");
+const pct = (n, d) => d ? (100*n/d) : 0;
+const p1 = x => x == null ? "–" : (100*x).toFixed(1) + "%";
+const ICON = {
+  PASS:'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--good)"/><path d="m4.8 8.2 2.2 2.2 4.2-4.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  FAIL:'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--critical)"/><path d="m5.5 5.5 5 5m0-5-5 5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  NEEDS_REVIEW:'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="var(--warning)"/><path d="M8 6v3.6M8 11.6v.1" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  ALL:'<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="var(--ink-2)" stroke-width="1.6"/></svg>'
+};
+const STATUS = {PASS:{label:"PASS",color:"var(--good)"},FAIL:{label:"FAIL",color:"var(--critical)"},NEEDS_REVIEW:{label:"Needs review",color:"var(--warning)"}};
+const SEVCOL = {CRITICAL:"var(--critical)",HIGH:"var(--serious)",MEDIUM:"var(--warning)"};
+
+/* tooltip */
+const tip = $("#tip");
+function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e){ const pad=14, r=tip.getBoundingClientRect(); let x=e.clientX+pad, y=e.clientY+pad;
+  if (x+r.width>innerWidth-8) x=e.clientX-r.width-pad; if (y+r.height>innerHeight-8) y=e.clientY-r.height-pad;
+  tip.style.left=x+"px"; tip.style.top=y+"px"; }
+function hideTip(){ tip.style.opacity = 0; }
+function bindTip(el, html){ el.addEventListener("mouseenter", e=>showTip(e, html)); el.addEventListener("mousemove", moveTip); el.addEventListener("mouseleave", hideTip); }
+
+/* header chips */
+const tm = S.timing, ing = S.ingestion;
+$("#chips").innerHTML = [
+  ["Calls", fmt(S.calls)], ["Events", fmt(ing.events)], ["Turns", fmt(tm.turns)],
+  ["Throughput", fmt(Math.round(tm.turns_per_sec)) + " turns/s"], ["Workers", tm.workers], ["ML", S.config.use_ml ? "on" : "off"]
+].map(([k,v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+
+/* KPI tiles */
+const sc = S.status_counts, total = S.calls;
+const tiles = [
+  {key:"ALL", label:"Calls audited", value:total, foot:`${fmt(ing.lines)} input lines · ${fmt(ing.duplicates_ignored)} duplicates ignored`},
+  {key:"PASS", label:"Pass", value:sc.PASS, foot:`${pct(sc.PASS,total).toFixed(1)}% of calls`},
+  {key:"FAIL", label:"Fail", value:sc.FAIL, foot:`${pct(sc.FAIL,total).toFixed(1)}% · ${fmt(ing.realtime_alerts)} real-time alerts`},
+  {key:"NEEDS_REVIEW", label:"Needs review", value:sc.NEEDS_REVIEW, foot:`${pct(sc.NEEDS_REVIEW,total).toFixed(1)}% · never auto-passed`},
+];
+$("#kpis").innerHTML = tiles.map(t => `<div class="card kpi"><div class="label">${ICON[t.key]}${t.label}</div><div class="value">${fmt(t.value)}</div><div class="foot">${esc(t.foot)}</div></div>`).join("");
+
+/* segmented bar helper */
+function segbar(el, legendEl, parts, aria){
+  const sum = parts.reduce((a,p)=>a+p.value,0);
+  el.setAttribute("aria-label", aria + ": " + parts.map(p=>`${p.label} ${p.value}`).join(", "));
+  el.innerHTML = "";
+  parts.filter(p=>p.value>0).forEach(p => {
+    const d = document.createElement("div"), share = pct(p.value,sum);
+    d.style.flex = String(p.value); d.style.background = p.color; if (p.dark) d.className = "s-warn";
+    d.textContent = share >= 7 ? `${share.toFixed(0)}%` : "";
+    bindTip(d, `<b>${esc(p.label)}</b><br>${fmt(p.value)} calls · ${share.toFixed(1)}%`);
+    el.appendChild(d);
+  });
+  legendEl.innerHTML = parts.map(p => `<span><i style="background:${p.color}"></i>${esc(p.label)} · ${fmt(p.value)}</span>`).join("");
+}
+segbar($("#segbar"), $("#seglegend"), [
+  {label:"Pass", value:sc.PASS, color:STATUS.PASS.color},
+  {label:"Fail", value:sc.FAIL, color:STATUS.FAIL.color},
+  {label:"Needs review", value:sc.NEEDS_REVIEW, color:STATUS.NEEDS_REVIEW.color, dark:true},
+], "Verdict split");
+const sv = S.severity_counts || {};
+segbar($("#sevbar"), $("#sevlegend"), ["CRITICAL","HIGH","MEDIUM"].map(k => ({label:k[0]+k.slice(1).toLowerCase(), value:sv[k]||0, color:SEVCOL[k], dark:k==="MEDIUM"})), "Severity");
+
+/* ranked bars */
+const pols = Object.keys(T);
+const ranked = pols.map(p => ({p, n:S.violations_by_policy[p]||0, r:S.review_flags_by_policy[p]||0})).sort((a,b)=>b.n-a.n || a.p.localeCompare(b.p));
+const maxN = Math.max(1, ...ranked.map(x=>x.n));
+$("#rank").innerHTML = ranked.map(x => `
+  <div class="name">${x.p} · ${esc(T[x.p])}<span class="sev">${esc(SEV[x.p]||"")}</span></div>
+  <div class="track"><div class="base"></div><div class="bar" data-p="${x.p}" style="width:${(100*x.n/maxN).toFixed(2)}%"></div></div>
+  <div class="num">${fmt(x.n)}<small>${pct(x.n,total).toFixed(1)}%</small></div>`).join("");
+ranked.forEach(x => { const b = $(`.bar[data-p="${x.p}"]`); bindTip(b, `<b>${x.p} · ${esc(T[x.p])}</b><br>${fmt(x.n)} calls with confirmed violations (${pct(x.n,total).toFixed(1)}%)<br>${fmt(x.r)} calls with review flags<br>Severity: ${esc(SEV[x.p])}`); });
+
+/* ingestion */
+const reasons = S.structural_review_reasons || {};
+const rows = [["Input lines", ing.lines],["Events accepted", ing.events],["Turns analysed", ing.turns_analysed],["Duplicate replays ignored", ing.duplicates_ignored],["Malformed events", ing.malformed_events],["Unattributable lines", ing.unattributable_lines]];
+const dl = rs => rs.map(([k,v]) => `<dt>${esc(k[0].toUpperCase()+k.slice(1))}</dt><dd>${fmt(v)}</dd>`).join("");
+$("#ingest").innerHTML = dl(rows);
+const rr = Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([k,v]) => [k.replace(/_/g," "), v]);
+$("#reasons").innerHTML = rr.length ? dl(rr) : `<dt style="color:var(--muted)">None</dt><dd></dd>`;
+const scx = M.structural_check;
+$("#failclosed").innerHTML = scx
+  ? `${ICON[scx.violations_of_fail_closed ? "FAIL" : "PASS"]}<div><b style="color:var(--ink)">${scx.violations_of_fail_closed ? scx.violations_of_fail_closed + " fail-closed violations" : "Fail-closed invariant held"}</b><br>${fmt(Object.entries(scx.fault_counts).filter(([k])=>k!=="ok").reduce((a,[,v])=>a+v,0))} fault-injected calls (incomplete, malformed, conflicting); none received PASS.</div>`
+  : `${ICON.ALL}<div>Fault-injection check not run for this input.</div>`;
+
+/* detection quality */
+function renderQuality(set){
+  const res = M[set] || {}, ml = res.rules_plus_ml, ro = res.rules_only;
+  if (!ml || !ro){ $("#dumb").innerHTML = `<div class="empty" style="grid-column:1/-1">No evaluation data</div>`; $("#qtable").innerHTML=""; return; }
+  $("#dumb").innerHTML = pols.map(p => {
+    const a = ro.per_policy[p].recall ?? 0, b = ml.per_policy[p].recall ?? 0, lo = Math.min(a,b)*100, hi = Math.max(a,b)*100;
+    return `<div class="name" style="font-size:13px">${p} · ${esc(T[p])}</div>
+      <div class="dtrack">${[0,25,50,75,100].map(g=>`<div class="gl" style="left:${g}%"></div>`).join("")}
+        <div class="ln" style="left:${lo}%;width:${hi-lo}%"></div>
+        <div class="pt a" data-k="${p}a" style="left:${a*100}%"></div><div class="pt b" data-k="${p}b" style="left:${b*100}%"></div></div>`;
+  }).join("");
+  pols.forEach(p => {
+    const a = ro.per_policy[p], b = ml.per_policy[p];
+    const html = `<b>${p} · ${esc(T[p])}</b><br>Rules only: ${p1(a.recall)}<br>Rules + ML: ${p1(b.recall)}<br>Support: ${fmt(b.support)} calls`;
+    bindTip($(`.pt[data-k="${p}a"]`), html); bindTip($(`.pt[data-k="${p}b"]`), html);
+  });
+  const m = ml.micro, mr = ro.micro;
+  $("#qtable").innerHTML = `<thead><tr><th>Policy</th><th class="n">Support</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">Rules-only recall</th></tr></thead><tbody>` +
+    pols.map(p => { const r = ml.per_policy[p], o = ro.per_policy[p];
+      return `<tr><td>${p} · ${esc(T[p])}</td><td class="n">${fmt(r.support)}</td><td class="n">${p1(r.precision)}</td><td class="n">${p1(r.recall)}<span class="meter"><i style="width:${(r.recall||0)*100}%"></i></span></td><td class="n">${p1(r.f1)}</td><td class="n">${p1(o.recall)}</td></tr>`; }).join("") +
+    `<tr><td><b>Micro average</b></td><td class="n">${fmt(pols.reduce((a,p)=>a+ml.per_policy[p].support,0))}</td><td class="n"><b>${p1(m.precision)}</b></td><td class="n"><b>${p1(m.recall)}</b><span class="meter"><i style="width:${(m.recall||0)*100}%"></i></span></td><td class="n">–</td><td class="n">${p1(mr.recall)}</td></tr>` +
+    `<tr><td colspan="6" style="color:var(--muted);font-size:12px">${fmt(ml.calls)} calls · clean-call pass rate ${p1(ml.clean_call_pass_rate)} · exact-match rate ${p1(ml.exact_match_rate)}</td></tr></tbody>`;
+}
+document.querySelectorAll("#settabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#settabs button").forEach(x => x.setAttribute("aria-pressed", x===b)); renderQuality(b.dataset.set);
+}));
+renderQuality("eval_heldout");
+
+/* call explorer */
+const CALLS = D.calls;
+$("#fpol").innerHTML += pols.map(p => `<option value="${p}">${p} · ${esc(T[p])}</option>`).join("");
+let st = "ALL", shown = 50, open = new Set();
+document.querySelectorAll("#stabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#stabs button").forEach(x => x.setAttribute("aria-pressed", x===b)); st = b.dataset.st; shown = 50; render();
+}));
+["fpol","fsev","fq"].forEach(id => $("#"+id).addEventListener("input", () => { shown = 50; render(); }));
+function matches(c){
+  if (st !== "ALL" && c.status !== st) return false;
+  const pol = $("#fpol").value, sev = $("#fsev").value, q = $("#fq").value.trim().toLowerCase();
+  if (pol && !c.violations.concat(c.review_flags).some(v => v.policy === pol)) return false;
+  if (sev && c.severity !== sev) return false;
+  if (q){
+    const hay = (c.call_id + " " + c.violations.concat(c.review_flags).flatMap(v => v.evidence.map(e => (e.snippet||"") + " " + e.message)).join(" ") + " " + c.review_reasons.join(" ")).toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+function badge(s){ const m = STATUS[s]; return `<span class="badge">${ICON[s]}${m.label}</span>`; }
+function evidenceHTML(c){
+  let h = "";
+  if (c.review_reasons.length) h += `<div class="reasons">${c.review_reasons.map(r=>`<span class="reason">${esc(r)}</span>`).join("")}</div>`;
+  const items = c.violations.map(v=>[v,"Confirmed"]).concat(c.review_flags.map(v=>[v,"Review flag"]));
+  if (!items.length && !c.review_reasons.length) return `<div class="empty">No findings</div>`;
+  items.forEach(([v,kind]) => v.evidence.forEach(e => {
+    let snip = "";
+    if (e.snippet) snip = `<div class="snip"><mark>${esc(e.snippet)}</mark></div>`;
+    h += `<div class="ev"><div class="k">${v.policy}</div><div><div class="msg">${esc(e.message)}</div>
+      <div class="meta">${kind} · source: ${esc(e.source)} · event seq ${e.seq}${e.score!=null?` · score ${e.score.toFixed(2)}`:""}${v.count>v.evidence.length?` · ${v.count} occurrences (first ${v.evidence.length} kept)`:""}</div>${snip}</div></div>`;
+  }));
+  if (c.conflict_withheld) h += `<div class="callout">Findings withheld: conflicting duplicate events make this call's content untrustworthy.</div>`;
+  return h;
+}
+function render(){
+  const list = CALLS.filter(matches);
+  $("#fcount").textContent = `${fmt(list.length)} of ${fmt(CALLS.length)} calls`;
+  const page = list.slice(0, shown);
+  let h = `<thead><tr><th>Call</th><th>Status</th><th>Severity</th><th>Policies</th><th class="n">Turns</th></tr></thead><tbody>`;
+  if (!page.length) h += `<tr><td colspan="5" class="empty">No calls match these filters</td></tr>`;
+  page.forEach(c => {
+    const isOpen = open.has(c.call_id);
+    const pl = c.violations.map(v=>`<span class="pol">${v.policy}</span>`).join("") + c.review_flags.map(v=>`<span class="pol rv" title="review flag">${v.policy}?</span>`).join("");
+    h += `<tr class="call"><td><button class="rowbtn" aria-expanded="${isOpen}" data-id="${esc(c.call_id)}"><span style="font-family:var(--mono);font-size:12.5px">${isOpen?"▾":"▸"} ${esc(c.call_id)}</span></button></td>
+      <td>${badge(c.status)}</td><td>${c.severity?`<span class="badge"><span class="dot" style="background:${SEVCOL[c.severity]}"></span>${c.severity[0]+c.severity.slice(1).toLowerCase()}</span>`:`<span style="color:var(--muted)">–</span>`}</td>
+      <td><div class="pols">${pl || `<span style="color:var(--muted);font-size:12px">${esc(c.review_reasons.slice(0,2).join(", "))}</span>`}</div></td><td class="n">${fmt(c.turns)}</td></tr>`;
+    if (isOpen) h += `<tr class="detail"><td colspan="5">${evidenceHTML(c)}</td></tr>`;
+  });
+  $("#calls").innerHTML = h + "</tbody>";
+  $("#calls").querySelectorAll(".rowbtn").forEach(b => b.addEventListener("click", () => { const id = b.dataset.id; open.has(id) ? open.delete(id) : open.add(id); render(); }));
+  $("#more").innerHTML = list.length > shown ? `<button type="button">Show ${Math.min(50, list.length - shown)} more</button>` : "";
+  const mb = $("#more button"); if (mb) mb.addEventListener("click", () => { shown += 50; render(); });
+}
+render();
+$("#foot").textContent = `Generated by VoiceGuard · ${fmt(S.calls)} calls · ${fmt(tm.turns)} turns in ${tm.seconds}s · thresholds and policies from configuration` + (D.truncated ? ` · explorer shows first ${fmt(CALLS.length)} non-PASS calls` : "");
+})();
+</script>
+</body>
+</html>

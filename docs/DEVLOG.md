@@ -87,3 +87,11 @@ Dependencies pinned in `requirements.lock`.
   fails with a clear message otherwise; added GitHub Actions CI (`.github/workflows/ci.yml`)
   running `make run` (3-minute timeout), `make test` on Python 3.10/3.11/3.12 and
   `docker build` + `docker run` + in-image tests on Linux, because Docker was unavailable locally.
+- CI result for 65cdd56: all jobs green (make run + tests on Python 3.10/3.11/3.12; docker build,
+  docker run and in-image tests).
+- Dashboard redesigned (`dashboard_template.html`, self-contained, offline): KPI tiles with
+  status icons, verdict and severity segmented bars, ranked per-policy bars with tooltips,
+  ingestion-integrity panel with the fail-closed result, rules-only → rules+ML recall
+  dumbbell with a held-out / adversarial toggle, and a filterable call explorer showing
+  per-call evidence. Colours follow a CVD-validated reference palette; light/dark via
+  `prefers-color-scheme`; status never conveyed by colour alone.
