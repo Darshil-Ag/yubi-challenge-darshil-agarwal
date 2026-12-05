@@ -26,6 +26,10 @@ jobs:
           echo "make run took $(( $(date +%s) - start ))s"
       - name: Test suite
         run: make test PY=python
+      - name: Live simulation (exits non-zero if live verdicts differ from batch)
+        env:
+          PYTHONPATH: src
+        run: .venv/bin/python -m voiceguard simulate --events-per-sec 0 --max-calls 200
       - name: Fail-closed check passed and reports exist
         run: |
           test -s reports/verdicts.jsonl

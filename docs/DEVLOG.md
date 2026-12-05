@@ -95,3 +95,16 @@ Dependencies pinned in `requirements.lock`.
   dumbbell with a held-out / adversarial toggle, and a filterable call explorer showing
   per-call evidence. Colours follow a CVD-validated reference palette; light/dark via
   `prefers-color-scheme`; status never conveyed by colour alone.
+
+## Live simulation layer
+- `simulate.py` + `python -m voiceguard simulate`: replays a stream one event at a time
+  (optionally paced, `--events-per-sec`) through the unchanged Engine API (`feed_lines` with
+  batch size 1, `on_alert`). Prints alerts mid-call and verdicts as calls complete; finalises
+  incomplete calls NEEDS_REVIEW at end of stream; verifies live verdicts == batch audit
+  (non-zero exit otherwise). Purely additive: no engine / detector / policy changes.
+- Demo run (8 calls, 117 events, ML on): 3 alerts, all raised before the call ended;
+  per-event processing p50 1.9 ms, p99 4.2 ms; live == batch: YES.
+- Tests: `tests/test_simulate.py` (5) — alert on the violating event before call_end,
+  incomplete call → NEEDS_REVIEW, live == batch on a 60-call fault-injected stream, call
+  selection, report files. Suite total 138. CI also runs `simulate` on 200 calls.
+- Scope stated honestly: simulation of a live feed only; no telephony, audio, Kafka or network.

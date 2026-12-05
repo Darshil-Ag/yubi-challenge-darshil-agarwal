@@ -6,6 +6,7 @@
   python -m voiceguard audit    --input calls.jsonl --out reports/ [--workers N]
   python -m voiceguard evaluate --data data/generated
   python -m voiceguard bench    --calls 100000 --workers 8
+  python -m voiceguard simulate --events-per-sec 25 --max-calls 20   # simulated live feed
 """
 from __future__ import annotations
 
@@ -120,6 +121,25 @@ def cmd_run(args) -> None:
         sys.exit(2)
 
 
+def cmd_simulate(args) -> None:
+    from .simulate import simulate
+    try:  # snippets may contain non-ASCII (e.g. the rupee sign) on Windows consoles
+        sys.stdout.reconfigure(errors="replace")
+    except AttributeError:
+        pass
+    cfg = _cfg(args)
+    if cfg.use_ml and not Path(args.model).exists():
+        raise SystemExit(f"model not found at {args.model}; run `python -m voiceguard run` "
+                         "first, or pass --no-ml")
+    if not Path(args.input).exists():
+        raise SystemExit(f"input not found: {args.input}; run `python -m voiceguard run` first")
+    summary = simulate(args.input, cfg, args.model if cfg.use_ml else None,
+                       args.events_per_sec, args.max_calls or None, args.out,
+                       verify=not args.no_verify)
+    if summary.get("live_equals_batch") is False:
+        sys.exit(3)
+
+
 def cmd_bench(args) -> None:
     from .bench import run_bench
     run_bench(args)
@@ -173,6 +193,17 @@ def main(argv=None) -> None:
     p.add_argument("--n-stream", type=int, default=2000)
     common(p)
     p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser("simulate", help="replay a stream as a simulated live feed")
+    p.add_argument("--input", default=str(Path(DEFAULT_DATA) / "sample_stream.jsonl"))
+    p.add_argument("--out", default=DEFAULT_REPORTS)
+    p.add_argument("--events-per-sec", type=float, default=25.0,
+                   help="replay pace; 0 = as fast as possible")
+    p.add_argument("--max-calls", type=int, default=20, help="0 = all calls in the input")
+    p.add_argument("--no-verify", action="store_true",
+                   help="skip the live-vs-batch equality check")
+    common(p)
+    p.set_defaults(fn=cmd_simulate)
 
     p = sub.add_parser("bench")
     p.add_argument("--calls", type=int, default=100_000)

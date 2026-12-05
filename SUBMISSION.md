@@ -9,14 +9,14 @@ Audit 100k voice-agent calls/day, live or replayed, against fintech safety polic
 
 ## 2. Solution Approach with usecase
 1. JSONL events arrive in any order, possibly duplicated.
-2. Each call gets **PASS / FAIL / NEEDS_REVIEW**, a severity, and evidence (turn, exact span, detector). Violations raise real-time alerts mid-call.
+2. Each call gets **PASS / FAIL / NEEDS_REVIEW**, a severity, and evidence (turn, exact span, detector). `simulate` replays a live feed: alerts fire mid-call; live verdicts equal batch.
 3. Trade-offs:
    - Rules confirm violations; ML only adds recall and can never overrule a rule finding.
    - Calls with conflicting duplicate events go to review with findings withheld rather than guessed.
    - The LLM judge is off by default and can only add review flags.
 
 ## 3. User Interface Design wherever applicable
-Static `reports/dashboard.html`: verdicts, per-policy violations and flags, ingestion health, accuracy, sample evidence.
+Static `reports/dashboard.html`: verdicts, per-policy findings, ingestion health, accuracy, call explorer.
 
 ## 4. System Architecture & Technical Approach
 - **Formulation:** each policy is a rule about event order, checked by a monitor as the call streams in. Findings are three-valued: NO < MAYBE < YES.
@@ -56,10 +56,10 @@ Fault injection: none of 240 faulty calls (incomplete, malformed, conflicting) w
 
 Performance (`make bench`, 100k calls, 1.33M turns, ML on): 1 worker 7,381 turns/s; 8 workers 28,615 turns/s (100k calls in 46 s). Need at 100k calls/day: 15 turns/s average, 77 at 5x peak, so ~370x headroom. Streaming latency per turn (batch size 1): p50 1.37 ms, p99 2.49 ms.
 
-Caveat: one author wrote training and held-out phrasings.
+Caveat: one author wrote all phrasings.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-- **Precision first:** unoverrulable rules are kept narrow, lowering paraphrase recall.
+- **Precision first:** unoverrulable rules stay narrow, lowering paraphrase recall.
 - **Review budget:** a 0.5% false-flag budget raises recall (counting review flags) to 0.83 but sends 20% of clean calls to review. It is configurable.
 - **At 10× load:** the single router (JSON parsing) and Python regex/ML are the bottlenecks. Fix: a Kafka topic partitioned by `call_id`, external call state with TTL eviction, ONNX for the model, and ML run only on candidate turns.
 

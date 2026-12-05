@@ -32,9 +32,28 @@ Other commands (`PYTHONPATH=src`):
 python -m voiceguard audit --input your_calls.jsonl --out reports/   # audit your own data
 python -m voiceguard audit --input your_calls.jsonl --no-ml          # rules only
 python -m voiceguard audit --input x.jsonl --config configs/default.json
-python -m pytest                                                     # 133 tests
+python -m pytest                                                     # 138 tests
 python -m voiceguard bench --calls 100000 --workers 8                # throughput / latency
+python -m voiceguard simulate --events-per-sec 25 --max-calls 20     # simulated live feed
 ```
+
+### Live simulation (`simulate`)
+Replays a stream one event at a time, as if it were arriving from production, and prints
+each violation **the moment it happens (mid-call)**, then each call's verdict as soon as the
+call completes. Incomplete calls are finalised `NEEDS_REVIEW` at end of stream. It ends by
+checking that the live verdicts are identical to a batch `audit` of the same events, and
+writes `reports/live_alerts.jsonl` and `reports/live_summary.json`.
+
+```
+  ALERT    ST-001633      P5 CRITICAL event #8: threatening / abusive / coercive collections language "We will make sure your whole neighbourhood knows."  (2.46 ms)
+  VERDICT  ST-001633      FAIL         policies: P5
+  VERDICT  ST-000274      NEEDS_REVIEW (end of stream: incomplete_call, missing_call_end)
+```
+This is a simulation of a live feed, not telephony: there is no audio, Kafka or network
+input. It drives the unchanged engine through its public API, so the live and batch paths
+share all detection, policy and verdict logic. Run `make run` (or `run.ps1`) first so the
+sample data and model exist; on Windows use `.\.venv\Scripts\python.exe -m voiceguard simulate`
+with `$env:PYTHONPATH="src"`.
 
 ## Input format (JSONL, one event per line, any interleaving across calls)
 ```json
@@ -83,6 +102,7 @@ JSONL stream ──► Router: crc32(call_id) % N ──► worker 1..N (one cal
 | `llm_judge.py` | optional judge; its output is forced to review flags only |
 | `datagen/` | seeded synthetic calls, held-out phrasings, fault injection |
 | `evaluate.py`, `bench.py`, `report.py` | metrics, benchmarks, dashboard |
+| `simulate.py` | simulated live feed: real-time alerts, live == batch check |
 
 ## Policies (configurable, in `configs/default.json`)
 These are configurable safety rules modelled on common Indian fintech practice. They are

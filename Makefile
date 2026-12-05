@@ -9,7 +9,7 @@ VENV := .venv
 VPY := $(VENV)/bin/python
 export PYTHONPATH := src
 
-.PHONY: run test bench docker docker-run clean check-python
+.PHONY: run test bench simulate docker docker-run clean check-python
 
 check-python:
 	@test -n "$(PY)" || { echo "ERROR: need CPython 3.10-3.12 (found none). Use 'make docker-run' instead."; exit 1; }
@@ -30,6 +30,10 @@ test: $(VPY)
 
 bench: $(VPY)
 	$(VPY) -m voiceguard bench --calls 100000
+
+# Simulated live feed (needs `make run` first for data + model)
+simulate: $(VPY)
+	$(VPY) -m voiceguard simulate
 
 docker:
 	docker build -t voiceguard .
